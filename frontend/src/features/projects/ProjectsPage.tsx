@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Plus } from 'lucide-react';
-import api from '../../services/api';
+import api, { getErrorMessage } from '../../services/api';
+import { toast } from '../../components/Toast';
 
 interface Project {
   id: string;
@@ -87,7 +88,7 @@ export default function ProjectsPage() {
       setShowProjectModal(false);
       setNewProject({ name: '', description: '', status: 'active' });
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Error creating project');
+      toast.error(getErrorMessage(err, 'Error creating project'));
     }
   }
 
@@ -103,7 +104,7 @@ export default function ProjectsPage() {
       setShowTaskModal(false);
       setNewTask({ title: '', priority: 'medium', status: 'todo' });
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Error creating task');
+      toast.error(getErrorMessage(err, 'Error creating task'));
     }
   }
 

@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useAuthStore } from './stores/authStore';
 import AppLayout from './layouts/AppLayout';
@@ -14,28 +13,20 @@ import SupportPage from './features/support/SupportPage';
 import MarketingPage from './features/marketing/MarketingPage';
 import HrPage from './features/hr/HrPage';
 import TeamPage from './features/team/TeamPage';
-import AiAssistant from './components/AiAssistant';
+import { Toaster } from './components/Toast';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const token = useAuthStore((s) => s.token);
   if (!token) return <Navigate to="/login" replace />;
   return (
-    <AppLayout>
-      {children}
-      <AiAssistant />
-    </AppLayout>
+    <AppLayout>{children}</AppLayout>
   );
 }
 
 export default function App() {
-  const { token, fetchMe } = useAuthStore();
-
-  useEffect(() => {
-    if (token) fetchMe();
-  }, [token]);
-
   return (
     <BrowserRouter>
+      <Toaster />
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />

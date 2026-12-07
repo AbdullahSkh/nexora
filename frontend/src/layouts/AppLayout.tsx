@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { useNavigate, NavLink } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { useNavigate, useLocation, NavLink } from 'react-router-dom';
 import {
   LayoutDashboard,
   Users,
@@ -12,119 +12,156 @@ import {
   LifeBuoy,
   Megaphone,
   LogOut,
+  Menu,
+  X,
+  ChevronRight,
 } from 'lucide-react';
 import { useAuthStore } from '../stores/authStore';
 import NotificationBell from '../components/NotificationBell';
+import AiAssistant from '../components/AiAssistant';
+import api from '../services/api';
 
-const navItems = [
-  { label: 'Dashboard', icon: LayoutDashboard, to: '/' },
-  { label: 'CRM', icon: Contact, to: '/crm' },
-  { label: 'Projects', icon: FolderKanban, to: '/projects' },
-  { label: 'Finance', icon: DollarSign, to: '/finance' },
-  { label: 'Documents', icon: FileText, to: '/documents' },
-  { label: 'Meetings', icon: Calendar, to: '/meetings' },
-  { label: 'Support', icon: LifeBuoy, to: '/support' },
-  { label: 'Marketing', icon: Megaphone, to: '/marketing' },
-  { label: 'HR', icon: Users, to: '/hr' },
-  { label: 'Team', icon: Briefcase, to: '/team' },
+type NavItem = { label: string; icon: typeof LayoutDashboard; to: string };
+
+const navGroups: { label: string; items: NavItem[] }[] = [
+  {
+    label: 'Overview',
+    items: [{ label: 'Dashboard', icon: LayoutDashboard, to: '/' }],
+  },
+  {
+    label: 'Revenue',
+    items: [
+      { label: 'CRM', icon: Contact, to: '/crm' },
+      { label: 'Marketing', icon: Megaphone, to: '/marketing' },
+      { label: 'Support', icon: LifeBuoy, to: '/support' },
+    ],
+  },
+  {
+    label: 'Operations',
+    items: [
+      { label: 'Projects', icon: FolderKanban, to: '/projects' },
+      { label: 'Meetings', icon: Calendar, to: '/meetings' },
+      { label: 'Documents', icon: FileText, to: '/documents' },
+      { label: 'Finance', icon: DollarSign, to: '/finance' },
+    ],
+  },
+  {
+    label: 'People',
+    items: [
+      { label: 'HR', icon: Users, to: '/hr' },
+      { label: 'Team', icon: Briefcase, to: '/team' },
+    ],
+  },
 ];
+
+const allItems = navGroups.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label })));
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, logout, fetchMe } = useAuthStore();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [orgName, setOrgName] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) fetchMe();
+    api
+      .get('/organizations/me')
+      .then(({ data }) => setOrgName(data.name))
+      .catch(() => setOrgName(null));
   }, []);
+
+  // Close the mobile drawer whenever the route changes
+  useEffect(() => setMenuOpen(false), [location.pathname]);
+
+  const current =
+    allItems.find((i) => (i.to === '/' ? location.pathname === '/' : location.pathname.startsWith(i.to))) ??
+    allItems[0];
 
   const handleLogout = () => {
     logout();
     navigate('/login');
   };
 
+  const fullName = [user?.first_name, user?.last_name].filter(Boolean).join(' ') || user?.email || 'Loading…';
+  const initials = `${user?.first_name?.[0] ?? ''}${user?.last_name?.[0] ?? ''}` || user?.email?.[0] || 'U';
+
   return (
     <div className="app-shell">
-      <aside className="sidebar">
+      <div className={`sidebar-backdrop${menuOpen ? ' open' : ''}`} onClick={() => setMenuOpen(false)} />
+
+      <aside className={`sidebar${menuOpen ? ' open' : ''}`} aria-label="Main navigation">
         <div className="sidebar-logo">
           <div className="sidebar-logo-icon">N</div>
           <span className="sidebar-logo-text">Nexora</span>
-          <div style={{ marginLeft: 'auto' }}>
-            <NotificationBell />
-          </div>
+          <button
+            className="icon-btn topbar-menu"
+            style={{ marginLeft: 'auto' }}
+            onClick={() => setMenuOpen(false)}
+            aria-label="Close menu"
+          >
+            <X size={18} />
+          </button>
         </div>
 
         <nav className="sidebar-nav">
-          <span className="sidebar-section-label">Workspace Modules</span>
-          {navItems.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.to === '/'}
-              className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
-            >
-              <item.icon size={16} />
-              {item.label}
-            </NavLink>
+          {navGroups.map((group) => (
+            <React.Fragment key={group.label}>
+              <span className="sidebar-section-label">{group.label}</span>
+              {group.items.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.to === '/'}
+                  className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
+                >
+                  <item.icon size={16} />
+                  {item.label}
+                </NavLink>
+              ))}
+            </React.Fragment>
           ))}
         </nav>
 
-        {/* User info at bottom */}
-        <div style={{ padding: '16px 10px', borderTop: '1px solid var(--color-border)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px' }}>
-            <div
-              style={{
-                width: 30,
-                height: 30,
-                borderRadius: '50%',
-                background: 'var(--gradient-brand)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: 13,
-                fontWeight: 700,
-                color: 'white',
-                flexShrink: 0,
-              }}
-            >
-              {user?.first_name?.[0] ?? 'U'}
+        <div className="sidebar-user">
+          <div className="avatar">{initials}</div>
+          <div className="sidebar-user-info">
+            <div className="sidebar-user-name" title={fullName}>
+              {fullName}
             </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div
-                style={{
-                  fontSize: 13,
-                  fontWeight: 600,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {user?.first_name} {user?.last_name}
-              </div>
-              <div
-                style={{
-                  fontSize: 11,
-                  color: 'var(--color-text-muted)',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {user?.is_superuser ? 'Admin' : 'Member'}
-              </div>
-            </div>
-            <button
-              className="btn btn-ghost btn-sm"
-              onClick={handleLogout}
-              title="Logout"
-              style={{ padding: '4px 6px' }}
-            >
-              <LogOut size={14} />
-            </button>
+            <div className="sidebar-user-role">{user?.is_superuser ? 'Admin' : 'Member'}</div>
           </div>
+          <button className="icon-btn" onClick={handleLogout} title="Sign out" aria-label="Sign out">
+            <LogOut size={15} />
+          </button>
         </div>
       </aside>
 
-      <main className="main-content">{children}</main>
+      <div className="main-column">
+        <header className="topbar">
+          <button className="icon-btn topbar-menu" onClick={() => setMenuOpen(true)} aria-label="Open menu">
+            <Menu size={18} />
+          </button>
+          <div className="breadcrumb">
+            <span>{current.group}</span>
+            <ChevronRight size={14} className="breadcrumb-sep" />
+            <strong>{current.label}</strong>
+          </div>
+          <div className="topbar-actions">
+            {orgName && <span className="topbar-org">{orgName}</span>}
+            <NotificationBell />
+          </div>
+        </header>
+
+        <main className="main-content">
+          <div className="page-container" key={location.pathname}>
+            {children}
+          </div>
+        </main>
+      </div>
+
+      {/* Rendered outside .page-container so its fixed positioning isn't affected by the page transition */}
+      <AiAssistant />
     </div>
   );
 }

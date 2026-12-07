@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Receipt, FileText, ArrowUpRight, ArrowDownLeft } from 'lucide-react';
-import api from '../../services/api';
+import api, { getErrorMessage } from '../../services/api';
+import { toast } from '../../components/Toast';
 
 interface Invoice {
   id: string;
@@ -83,7 +84,7 @@ export default function FinancePage() {
       setShowInvoiceModal(false);
       loadData();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Error creating invoice');
+      toast.error(getErrorMessage(err, 'Error creating invoice'));
     }
   }
 
@@ -95,7 +96,7 @@ export default function FinancePage() {
       setExpenseForm({ category: 'software', description: '', amount: 150, expense_date: new Date().toISOString().split('T')[0] });
       loadData();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Error recording expense');
+      toast.error(getErrorMessage(err, 'Error recording expense'));
     }
   }
 

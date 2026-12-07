@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Plus, Search, Building2, UserCheck, TrendingUp } from 'lucide-react';
-import api from '../../services/api';
+import api, { getErrorMessage } from '../../services/api';
+import { toast } from '../../components/Toast';
 
 interface Deal {
   id: string;
@@ -85,7 +86,7 @@ export default function CrmPage() {
       setShowModal(false);
       loadData();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Error creating record');
+      toast.error(getErrorMessage(err, 'Error creating record'));
     }
   }
 
@@ -162,7 +163,7 @@ export default function CrmPage() {
                   .map((d) => (
                     <tr key={d.id}>
                       <td style={{ fontWeight: 600 }}>{d.title}</td>
-                      <td>${d.value.toLocaleString()}</td>
+                      <td style={{ fontVariantNumeric: "tabular-nums" }}>${Number(d.value).toLocaleString()}</td>
                       <td>
                         <span className={`badge ${STAGE_COLORS[d.stage] || 'badge-neutral'}`}>
                           {d.stage.replace('_', ' ').toUpperCase()}

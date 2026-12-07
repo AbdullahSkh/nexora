@@ -1,16 +1,16 @@
 """Documents API router."""
 from __future__ import annotations
 
-from pathlib import Path
 import uuid
+from urllib.parse import quote
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
-from app.core.storage import storage_service
+from app.core.config import settings
 from app.documents.schemas import (
     DocumentCreate,
     DocumentDetailResponse,
@@ -82,6 +82,33 @@ async def create_document(data: DocumentCreate, svc: DocumentService = Depends(_
     return await svc.create_document(data)
 
 
+# ---------------------------------------------------------------------------
+# File uploads / downloads
+# ---------------------------------------------------------------------------
+
+_CHUNK = 1024 * 1024
+
+
+async def _read_upload(file: UploadFile) -> bytes:
+    """Read an upload in chunks, rejecting it as soon as it exceeds the size limit."""
+    limit = settings.MAX_UPLOAD_SIZE_MB * 1024 * 1024
+    buf = bytearray()
+    while chunk := await file.read(_CHUNK):
+        buf.extend(chunk)
+        if len(buf) > limit:
+            raise HTTPException(
+                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                detail=f"File exceeds the {settings.MAX_UPLOAD_SIZE_MB} MB upload limit",
+            )
+    return bytes(buf)
+
+
+def _content_disposition(filename: str) -> str:
+    """RFC 6266 header: ASCII fallback plus UTF-8 filename*, safe against quote/CRLF injection."""
+    ascii_name = "".join(c if 32 <= ord(c) < 127 and c not in '"\\' else "_" for c in filename) or "download"
+    return f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(filename, safe='')}"
+
+
 @router.post("/upload", response_model=DocumentResponse, status_code=status.HTTP_201_CREATED)
 async def upload_document(
     file: UploadFile = File(...),
@@ -90,14 +117,11 @@ async def upload_document(
     content: Optional[str] = Form(None),
     svc: DocumentService = Depends(_svc),
 ):
-    """Upload a document file to MinIO S3 and save metadata."""
-    file_bytes = await file.read()
-    content_type = file.content_type or "application/octet-stream"
-    filename = file.filename or "uploaded_file"
+    """Upload a file to MinIO/S3 and create a document for it."""
     return await svc.upload_document(
-        file_bytes=file_bytes,
-        filename=filename,
-        content_type=content_type,
+        file_bytes=await _read_upload(file),
+        filename=file.filename or "uploaded_file",
+        content_type=file.content_type or "application/octet-stream",
         title=title,
         folder_id=folder_id,
         content=content,
@@ -111,15 +135,12 @@ async def upload_document_version(
     change_summary: Optional[str] = Form(None),
     svc: DocumentService = Depends(_svc),
 ):
-    """Upload a new version of an existing document's file."""
-    file_bytes = await file.read()
-    content_type = file.content_type or "application/octet-stream"
-    filename = file.filename or "uploaded_file"
+    """Upload a new file for an existing document, recording a new version."""
     return await svc.upload_new_version(
         doc_id=doc_id,
-        file_bytes=file_bytes,
-        filename=filename,
-        content_type=content_type,
+        file_bytes=await _read_upload(file),
+        filename=file.filename or "uploaded_file",
+        content_type=file.content_type or "application/octet-stream",
         change_summary=change_summary,
     )
 
@@ -130,16 +151,12 @@ async def download_document(
     version_id: Optional[uuid.UUID] = Query(None),
     svc: DocumentService = Depends(_svc),
 ):
-    """Stream raw document file from S3 / MinIO."""
+    """Return the stored file of a document (or one of its versions)."""
     content, ctype, clen, filename = await svc.download_document_file(doc_id, version_id)
-    safe_filename = filename.replace('"', '\\"')
     return Response(
         content=content,
         media_type=ctype,
-        headers={
-            "Content-Disposition": f'attachment; filename="{safe_filename}"',
-            "Content-Length": str(clen),
-        },
+        headers={"Content-Disposition": _content_disposition(filename), "Content-Length": str(clen)},
     )
 
 
@@ -149,28 +166,9 @@ async def get_presigned_url(
     version_id: Optional[uuid.UUID] = Query(None),
     svc: DocumentService = Depends(_svc),
 ):
-    """Generate a presigned GET URL for direct S3 download."""
+    """Presigned S3 URL; when S3 is unavailable, the authenticated /download route instead."""
     url, filename = await svc.get_presigned_download_url(doc_id, version_id)
     return PresignedUrlResponse(url=url, expires_in=3600, file_name=filename)
-
-
-@router.get("/raw/{file_path:path}")
-async def get_raw_storage_file(
-    file_path: str,
-    current_user: User = Depends(get_current_user),
-):
-    """Fallback download route for direct file retrieval."""
-    content, ctype, clen = storage_service.download_file(file_path)
-    filename = Path(file_path).name
-    return Response(
-        content=content,
-        media_type=ctype,
-        headers={
-            "Content-Disposition": f'inline; filename="{filename}"',
-            "Content-Length": str(clen),
-        },
-    )
-
 
 
 @router.get("/", response_model=List[DocumentResponse])

@@ -121,7 +121,8 @@ class DocumentRepository:
     async def update(self, doc: Document, data: DocumentUpdate, user_id: uuid.UUID) -> Document:
         title_changed = data.title is not None and data.title != doc.title
         content_changed = data.content is not None and data.content != doc.content
-        file_changed = data.file_key is not None and data.file_key != doc.file_key
+        new_file_key = getattr(data, "file_key", None)  # only DocumentUpdateInternal carries it
+        file_changed = new_file_key is not None and new_file_key != doc.file_key
 
         update_dict = data.model_dump(exclude_unset=True)
         change_summary = update_dict.pop("change_summary", None)

@@ -68,6 +68,16 @@ async def setup_db():
 
 
 
+@pytest.fixture(autouse=True)
+def isolated_storage(tmp_path, monkeypatch):
+    """Never touch a real MinIO or the repo's storage/ folder from tests."""
+    from app.core.storage import storage_service
+
+    monkeypatch.setattr(storage_service, "local_dir", tmp_path.resolve())
+    monkeypatch.setattr(storage_service, "is_connected", lambda: False)
+    return storage_service
+
+
 @pytest_asyncio.fixture
 async def async_client():
     """HTTP client wired to the FastAPI app with SQLite test DB."""

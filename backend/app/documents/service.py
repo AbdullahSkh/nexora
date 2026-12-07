@@ -5,12 +5,20 @@ import uuid
 from typing import List, Optional
 
 from fastapi import HTTPException, status
+from starlette.concurrency import run_in_threadpool
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.storage import storage_service
 from app.documents.models import Document, DocumentVersion, Folder
 from app.documents.repository import DocumentRepository, DocumentVersionRepository, FolderRepository
-from app.documents.schemas import DocumentCreate, DocumentUpdate, FolderCreate, FolderUpdate
+from app.documents.schemas import (
+    DocumentCreate,
+    DocumentCreateInternal,
+    DocumentUpdate,
+    DocumentUpdateInternal,
+    FolderCreate,
+    FolderUpdate,
+)
 from app.users.models import User
 
 
@@ -103,13 +111,27 @@ class DocumentService:
 
     async def delete_document(self, doc_id: uuid.UUID) -> None:
         doc = await self.get_document(doc_id)
-        # Clean up files in S3/MinIO
-        if doc.file_key:
-            storage_service.delete_file(doc.file_key)
-        for v in doc.versions:
-            if v.file_key and v.file_key != doc.file_key:
-                storage_service.delete_file(v.file_key)
+        file_keys = {k for k in [doc.file_key, *(v.file_key for v in doc.versions)] if k}
         await self.doc_repo.delete(doc)
+        # Remove stored objects only once the DB row is gone, so a failed delete
+        # never leaves a document pointing at missing files.
+        for key in file_keys:
+            await run_in_threadpool(storage_service.delete_file, key)
+
+    # ------------------------------------------------------------------
+    # File storage (MinIO / S3 with local fallback)
+    # ------------------------------------------------------------------
+
+    async def _store(self, file_bytes: bytes, filename: str, content_type: str) -> dict:
+        file_key = storage_service.generate_file_key(str(self.org_id), filename)
+        res = await run_in_threadpool(storage_service.upload_file, file_bytes, file_key, content_type)
+        return {
+            "file_key": res["key"],
+            "file_name": filename,
+            "file_size": res["size"],
+            "mime_type": content_type,
+            "s3_bucket": res["bucket"],
+        }
 
     async def upload_document(
         self,
@@ -120,26 +142,14 @@ class DocumentService:
         folder_id: Optional[uuid.UUID] = None,
         content: Optional[str] = None,
     ) -> Document:
-        """Upload a file to MinIO S3 and persist the associated Document and Version."""
+        """Store an uploaded file and create its Document (with version 1)."""
         if folder_id:
             folder = await self.folder_repo.get(folder_id, self.org_id)
             if not folder:
                 raise _not_found("Folder")
 
-        doc_id = uuid.uuid4()
-        file_key = storage_service.generate_file_key(str(self.org_id), str(doc_id), filename)
-        storage_res = storage_service.upload_file(file_bytes, file_key, content_type)
-
-        doc_data = DocumentCreate(
-            title=title or filename,
-            content=content,
-            folder_id=folder_id,
-            file_key=storage_res["key"],
-            file_name=filename,
-            file_size=storage_res["size"],
-            mime_type=content_type,
-            s3_bucket=storage_res["bucket"],
-        )
+        stored = await self._store(file_bytes, filename, content_type)
+        doc_data = DocumentCreateInternal(title=title or filename, content=content, folder_id=folder_id, **stored)
         return await self.doc_repo.create(self.org_id, self.user_id, doc_data)
 
     async def upload_new_version(
@@ -150,66 +160,47 @@ class DocumentService:
         content_type: str,
         change_summary: Optional[str] = None,
     ) -> Document:
-        """Upload a new version of an existing document's file."""
+        """Attach a new file to an existing document, recording a new version."""
         doc = await self.get_document(doc_id)
-        file_key = storage_service.generate_file_key(str(self.org_id), str(doc.id), filename)
-        storage_res = storage_service.upload_file(file_bytes, file_key, content_type)
-
-        update_data = DocumentUpdate(
-            file_key=storage_res["key"],
-            file_name=filename,
-            file_size=storage_res["size"],
-            mime_type=content_type,
-            s3_bucket=storage_res["bucket"],
+        stored = await self._store(file_bytes, filename, content_type)
+        update_data = DocumentUpdateInternal(
             change_summary=change_summary or f"Uploaded new file: {filename}",
+            **stored,
         )
         return await self.doc_repo.update(doc, update_data, self.user_id)
+
+    async def _file_source(
+        self, doc_id: uuid.UUID, version_id: Optional[uuid.UUID]
+    ) -> Document | DocumentVersion:
+        source = await self.get_version(doc_id, version_id) if version_id else await self.get_document(doc_id)
+        if not source.file_key:
+            what = "version" if version_id else "document"
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"This {what} has no attached file in storage",
+            )
+        return source
 
     async def download_document_file(
         self, doc_id: uuid.UUID, version_id: Optional[uuid.UUID] = None
     ) -> tuple[bytes, str, int, str]:
-        """Retrieve raw file content, content-type, size, and filename from MinIO/S3."""
-        if version_id:
-            version = await self.get_version(doc_id, version_id)
-            if not version.file_key:
-                raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    detail="This version has no attached file in storage",
-                )
-            content, ctype, clen = storage_service.download_file(version.file_key)
-            return content, ctype, clen, version.file_name or "download"
-
-        doc = await self.get_document(doc_id)
-        if not doc.file_key:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="This document has no attached file in storage",
-            )
-        content, ctype, clen = storage_service.download_file(doc.file_key)
-        return content, ctype, clen, doc.file_name or "download"
+        """Return (bytes, content_type, size, filename) for a document or one of its versions."""
+        source = await self._file_source(doc_id, version_id)
+        try:
+            content, ctype, clen = await run_in_threadpool(storage_service.download_file, source.file_key)
+        except FileNotFoundError:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Stored file is missing")
+        return content, ctype, clen, source.file_name or "download"
 
     async def get_presigned_download_url(
         self, doc_id: uuid.UUID, version_id: Optional[uuid.UUID] = None
     ) -> tuple[str, str]:
-        """Generate a presigned GET URL for direct S3 download."""
-        if version_id:
-            version = await self.get_version(doc_id, version_id)
-            if not version.file_key:
-                raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    detail="This version has no attached file in storage",
-                )
-            url = storage_service.generate_presigned_url(version.file_key)
-            return url, version.file_name or "download"
-
-        doc = await self.get_document(doc_id)
-        if not doc.file_key:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="This document has no attached file in storage",
-            )
-        url = storage_service.generate_presigned_url(doc.file_key)
-        return url, doc.file_name or "download"
+        """Presigned S3 URL, or this API's authenticated download route when S3 is unavailable."""
+        source = await self._file_source(doc_id, version_id)
+        url = await run_in_threadpool(storage_service.generate_presigned_url, source.file_key)
+        if url is None:
+            url = f"/api/v1/documents/{doc_id}/download" + (f"?version_id={version_id}" if version_id else "")
+        return url, source.file_name or "download"
 
     # ------------------------------------------------------------------
     # Document Versions

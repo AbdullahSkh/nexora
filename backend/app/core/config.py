@@ -45,6 +45,8 @@ class Settings(BaseSettings):
     S3_SECRET_KEY: str = "minio123"
     S3_BUCKET: str = "startup-os"
     S3_REGION: str = "us-east-1"
+    STORAGE_LOCAL_DIR: str = "./storage/uploads"  # fallback when MinIO/S3 is unreachable
+    MAX_UPLOAD_SIZE_MB: int = 25
 
     CORS_ORIGINS: str = "http://localhost:3000,http://localhost:5173"
 

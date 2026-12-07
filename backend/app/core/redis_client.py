@@ -1,5 +1,6 @@
 """Redis client configuration and connectivity check."""
 
+import asyncio
 import redis.asyncio as aioredis
 
 from app.core.config import settings
@@ -17,7 +18,7 @@ redis_client: aioredis.Redis = aioredis.from_url(
 async def check_redis_connection() -> bool:
     """Verify Redis connectivity. Returns True if reachable."""
     try:
-        await redis_client.ping()
+        await asyncio.wait_for(redis_client.ping(), timeout=1.0)
         return True
     except Exception as exc:  # noqa: BLE001 - startup diagnostic
         logger.error("Redis connection check failed: %s", exc)

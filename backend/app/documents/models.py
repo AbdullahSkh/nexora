@@ -58,6 +58,11 @@ class Document(Base, TimestampMixin):
     )
     title: Mapped[str] = mapped_column(String(300), nullable=False)
     content: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    file_key: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
+    file_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    file_size: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    mime_type: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    s3_bucket: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     is_archived: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_by_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
@@ -90,6 +95,11 @@ class DocumentVersion(Base, TimestampMixin):
     version_number: Mapped[int] = mapped_column(Integer, nullable=False)
     title: Mapped[str] = mapped_column(String(300), nullable=False)
     content: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    file_key: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
+    file_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    file_size: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    mime_type: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    s3_bucket: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     change_summary: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     created_by_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True

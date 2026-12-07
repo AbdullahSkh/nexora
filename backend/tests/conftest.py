@@ -78,6 +78,17 @@ def isolated_storage(tmp_path, monkeypatch):
     return storage_service
 
 
+@pytest.fixture(autouse=True)
+def offline_ai(monkeypatch):
+    """Tests never call a real LLM (a developer may have Gemini/Ollama configured)."""
+    from app.ai import service as ai_service
+
+    async def _none():
+        return None
+
+    monkeypatch.setattr(ai_service, "get_provider", _none)
+
+
 @pytest_asyncio.fixture
 async def async_client():
     """HTTP client wired to the FastAPI app with SQLite test DB."""

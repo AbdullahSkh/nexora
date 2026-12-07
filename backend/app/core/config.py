@@ -34,9 +34,11 @@ class Settings(BaseSettings):
 
     REDIS_URL: str = "redis://localhost:6379/0"
 
+    AI_PROVIDER: str = "auto"  # auto | gemini | ollama
     GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-3.6-flash"
     OLLAMA_BASE_URL: str = "http://localhost:11434"
-    AI_PROVIDER: str = "gemini"
+    OLLAMA_MODEL: str = "llama3.2"
 
     S3_ENDPOINT: str = "http://localhost:9000"
     S3_ACCESS_KEY: str = "minio"

@@ -146,7 +146,7 @@ app/<module>/
 | Prefix | Endpoints |
 |---|---|
 | `/auth` | `POST /register`, `POST /login`, `GET /me` |
-| `/users`, `/organizations` | team CRUD (admin), `GET /organizations/me` |
+| `/users`, `/organizations` | `GET/PATCH /users/me`, `POST /users/me/password`, team CRUD (admin), `GET /organizations/me` |
 | `/crm` | full CRUD for `/companies`, `/contacts`, `/deals`, `/activities` |
 | `/projects` | CRUD for projects, `/sprints`, `/tasks`; task comments |
 | `/finance` | CRUD for `/invoices`, `/expenses`, `/budgets`; create/list `/payments` |
@@ -157,7 +157,7 @@ app/<module>/
 | `/marketing` | CRUD for `/campaigns`, `/leads` |
 | `/notifications` | list, unread count, mark read / read-all, delete |
 | `/analytics` | `/overview`, `/crm`, `/projects`, `/finance` (aggregates) |
-| `/ai` | `/chat`, `/summarize`, `/generate-copy` |
+| `/ai` | `GET /status`, `/chat`, `/summarize`, `/generate-copy` |
 
 ### 4.4 Frontend structure
 
@@ -186,8 +186,8 @@ Pages fetch with `useEffect` + `useState`. `@tanstack/react-query` is installed 
 | Backend core (config, DB, auth, errors, logging) | **85%** | JWT login/register, tenancy, error handlers, migrations | refresh tokens, password reset, email verification, invites, rate limiting |
 | Backend domain APIs (12 modules) | **80%** | 139 routes, full CRUD almost everywhere | pagination/filtering/sorting (`common/pagination.py` is empty), RBAC enforcement, audit log, soft delete |
 | Backend platform services | **15%** | Redis ping, S3 settings | file uploads (MinIO), caching, background jobs, email, WebSocket/SSE realtime |
-| AI layer | **10%** | 3 endpoints, one Gemini call, template fallbacks | orchestrator, 7 agents, tools, Ollama/Gemini provider abstraction, RAG; 20 files are empty |
-| Frontend | **50%** | auth, shell, dashboard, 9 module pages, copilot panel, notifications | edit/delete in most pages (4 of 45 update/delete APIs used), detail views, analytics charts, settings/profile, RBAC-aware UI, React Query, tests |
+| AI layer | **35%** | Gemini + Ollama providers (`app/ai/providers/`), auto provider selection, `/ai/status`, chat grounded in a live per-org workspace snapshot (KPIs, top deals, open tasks, open tickets), copilot UI with setup guidance | tool calling (actions), orchestrator + agents, RAG over documents, streaming replies |
+| Frontend | **55%** | auth, shell, dashboard, 9 module pages, profile page (edit name, change password), copilot panel, notifications | edit/delete in most pages (4 of 45 update/delete APIs used), detail views, analytics charts, org settings, RBAC-aware UI, React Query, tests |
 | Testing | **35%** | 40 backend API tests passing | no tests for HR, Projects or Finance; no frontend tests; no E2E |
 | DevOps & docs | **25%** | backend Dockerfile, compose, README (new) | frontend container, CI pipeline, production config, secrets management, monitoring |
 

@@ -4,7 +4,8 @@ from typing import List
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.users.schemas import UserCreate, TeamMemberCreate, UserUpdate
+from app.core.security import hash_password, verify_password
+from app.users.schemas import PasswordChange, ProfileUpdate, UserCreate, TeamMemberCreate, UserUpdate
 from app.users.repository import UserRepository
 from app.users.models import User
 
@@ -28,6 +29,39 @@ class UserService:
                 detail="You must belong to an organization",
             )
         return current_user.organization_id
+
+    # ------------------------------------------------------------------
+    # Self-service profile
+    # ------------------------------------------------------------------
+
+    async def _own_user(self, current_user: User) -> User:
+        # get_current_user loads the user in its own DB session; re-load it in this one before writing.
+        user = await self.user_repo.get(current_user.id)
+        if user is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+        return user
+
+    async def update_own_profile(self, req: ProfileUpdate, current_user: User) -> User:
+        user = await self._own_user(current_user)
+        data = {k: (v.strip() or None) if isinstance(v, str) else v for k, v in req.model_dump(exclude_unset=True).items()}
+        return await self.user_repo.update(user, UserUpdate(**data))
+
+    async def change_own_password(self, req: PasswordChange, current_user: User) -> None:
+        user = await self._own_user(current_user)
+        if not verify_password(req.current_password, user.hashed_password):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Current password is incorrect")
+        if req.current_password == req.new_password:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="New password must be different from the current one",
+            )
+        user.hashed_password = hash_password(req.new_password)
+        self.session.add(user)
+        await self.session.commit()
+
+    # ------------------------------------------------------------------
+    # Team management (admin)
+    # ------------------------------------------------------------------
 
     async def list_team_members(self, current_user: User) -> List[User]:
         self._require_admin(current_user)

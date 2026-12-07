@@ -1,17 +1,24 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-   Users,
-   FolderKanban,
-   DollarSign,
-   Contact,
-   TrendingUp,
-   CheckCircle,
-   LifeBuoy,
-   Sparkles,
-   ArrowRight,
- } from 'lucide-react';
-import api from '../../services/api';
+  Users,
+  FolderKanban,
+  DollarSign,
+  Contact,
+  TrendingUp,
+  CheckCircle,
+  LifeBuoy,
+  Sparkles,
+  ArrowRight,
+  Megaphone,
+  FileText,
+  Calendar,
+  Plus,
+  Target,
+} from 'lucide-react';
+import api, { getErrorMessage } from '../../services/api';
+import { useAuthStore } from '../../stores/authStore';
+import { toast } from '../../components/Toast';
 
 interface OverviewData {
   total_revenue: number;
@@ -28,199 +35,129 @@ interface OverviewData {
 }
 
 const modules = [
-  { name: 'CRM', desc: 'Leads, deals pipeline, contacts, and customer companies', icon: Contact, path: '/crm', color: '#6366f1' },
-  { name: 'Projects', desc: 'Agile sprints, Kanban task board, and team collaboration', icon: FolderKanban, path: '/projects', color: '#8b5cf6' },
-  { name: 'Finance', desc: 'Invoices, expense tracking, budgets, and payments', icon: DollarSign, path: '/finance', color: '#22d3a5' },
-  { name: 'HR', desc: 'Employee directory, departments, and leave approvals', icon: Users, path: '/hr', color: '#f59e0b' },
+  { name: 'CRM', desc: 'Deals pipeline, contacts and customer companies', icon: Contact, path: '/crm', color: '#6366f1' },
+  { name: 'Projects', desc: 'Sprints, Kanban task board and delivery tracking', icon: FolderKanban, path: '/projects', color: '#8b5cf6' },
+  { name: 'Finance', desc: 'Invoices, expenses, budgets and payments', icon: DollarSign, path: '/finance', color: '#22d3a5' },
+  { name: 'Marketing', desc: 'Campaigns, lead capture and lead scoring', icon: Megaphone, path: '/marketing', color: '#ec4899' },
+  { name: 'Support', desc: 'Customer tickets, priorities and responses', icon: LifeBuoy, path: '/support', color: '#f05252' },
+  { name: 'Meetings', desc: 'Schedule meetings, notes and action items', icon: Calendar, path: '/meetings', color: '#38bdf8' },
+  { name: 'Documents', desc: 'Folders, rich documents and version history', icon: FileText, path: '/documents', color: '#a3e635' },
+  { name: 'HR', desc: 'Employee directory, departments and leave', icon: Users, path: '/hr', color: '#f59e0b' },
 ];
 
+const fmtCurrency = (val: number) =>
+  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(val);
+
+function greeting() {
+  const h = new Date().getHours();
+  if (h < 12) return 'Good morning';
+  if (h < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
 export default function DashboardPage() {
+  const user = useAuthStore((s) => s.user);
   const [metrics, setMetrics] = useState<OverviewData | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    async function loadMetrics() {
-      try {
-        const { data } = await api.get('/analytics/overview');
-        setMetrics(data);
-      } catch (err) {
-        console.error('Failed to load overview analytics:', err);
-      } finally {
-        setLoading(false);
-      }
-    }
-    loadMetrics();
+    api
+      .get('/analytics/overview')
+      .then(({ data }) => setMetrics(data))
+      .catch((err) => toast.error(getErrorMessage(err, 'Could not load dashboard metrics')))
+      .finally(() => setLoading(false));
   }, []);
 
-  const formatCurrency = (val: number) =>
-    new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(val);
+  const stats = [
+    { label: 'Pipeline value', sub: `${metrics?.open_deals_count ?? 0} open deals`, value: fmtCurrency(metrics?.pipeline_value ?? 0), icon: TrendingUp, color: '#6366f1', to: '/crm' },
+    { label: 'Active projects', sub: `${metrics?.open_tasks ?? 0} open tasks`, value: metrics?.active_projects ?? 0, icon: FolderKanban, color: '#8b5cf6', to: '/projects' },
+    { label: 'Marketing leads', sub: `${metrics?.active_campaigns_count ?? 0} active campaigns`, value: metrics?.total_leads_count ?? 0, icon: Target, color: '#ec4899', to: '/marketing' },
+    { label: 'Open tickets', sub: 'Awaiting response', value: metrics?.open_tickets_count ?? 0, icon: LifeBuoy, color: '#f05252', to: '/support' },
+    { label: 'Team members', sub: 'Employees on record', value: metrics?.total_employees ?? 0, icon: Users, color: '#f59e0b', to: '/hr' },
+  ];
+
+  const net = metrics?.net_profit ?? 0;
 
   return (
     <div>
-      <div className="page-header">
+      {/* Welcome */}
+      <section className="welcome-banner">
         <div>
-          <h1 className="page-title">Executive Dashboard</h1>
-          <p className="page-subtitle">Real-time overview of your startup operations</p>
+          <h1 className="welcome-title">
+            {greeting()}
+            {user?.first_name ? `, ${user.first_name}` : ''} 👋
+          </h1>
+          <p className="welcome-sub">Here’s what’s happening across your company today.</p>
         </div>
-        <div style={{ display: 'flex', gap: 10 }}>
+        <div className="welcome-actions">
+          <button className="btn btn-secondary btn-sm" onClick={() => window.dispatchEvent(new Event('nexora:open-assistant'))}>
+            <Sparkles size={14} /> Ask AI Copilot
+          </button>
           <Link to="/projects" className="btn btn-primary btn-sm">
-            <CheckCircle size={15} />
-            View Active Tasks
+            <CheckCircle size={14} /> View tasks
           </Link>
         </div>
+      </section>
+
+      {/* P&L strip */}
+      <div className="card finance-strip">
+        <div>
+          <div className="finance-strip-label">Revenue collected</div>
+          <div className="finance-strip-value" style={{ color: 'var(--color-success)' }}>
+            {loading ? <span className="skeleton" style={{ width: 110, height: 24 }} /> : fmtCurrency(metrics?.total_revenue ?? 0)}
+          </div>
+        </div>
+        <div>
+          <div className="finance-strip-label">Expenses</div>
+          <div className="finance-strip-value">
+            {loading ? <span className="skeleton" style={{ width: 110, height: 24 }} /> : fmtCurrency(metrics?.total_expenses ?? 0)}
+          </div>
+        </div>
+        <div>
+          <div className="finance-strip-label">Net profit</div>
+          <div className="finance-strip-value" style={{ color: net < 0 ? 'var(--color-danger)' : 'var(--color-text)' }}>
+            {loading ? <span className="skeleton" style={{ width: 110, height: 24 }} /> : fmtCurrency(net)}
+          </div>
+        </div>
       </div>
 
-      {/* Stats Grid */}
+      {/* KPIs */}
       <div className="stats-grid">
-        <div className="stat-card">
-          <div className="stat-icon" style={{ background: 'rgba(34, 211, 165, 0.12)' }}>
-            <DollarSign size={18} color="#22d3a5" />
-          </div>
-          <div className="stat-value">
-            {loading ? <span className="spinner" /> : formatCurrency(metrics?.total_revenue ?? 0)}
-          </div>
-          <div className="stat-label">Total Revenue Collected</div>
-        </div>
-
-        <div className="stat-card">
-          <div className="stat-icon" style={{ background: 'rgba(99, 102, 241, 0.12)' }}>
-            <TrendingUp size={18} color="#6366f1" />
-          </div>
-          <div className="stat-value">
-            {loading ? <span className="spinner" /> : formatCurrency(metrics?.pipeline_value ?? 0)}
-          </div>
-          <div className="stat-label">Active Pipeline Value ({metrics?.open_deals_count ?? 0} deals)</div>
-        </div>
-
-        <div className="stat-card">
-          <div className="stat-icon" style={{ background: 'rgba(139, 92, 246, 0.12)' }}>
-            <FolderKanban size={18} color="#8b5cf6" />
-          </div>
-          <div className="stat-value">
-            {loading ? <span className="spinner" /> : metrics?.active_projects ?? 0}
-          </div>
-          <div className="stat-label">Active Projects</div>
-        </div>
-
-        <div className="stat-card">
-          <div className="stat-icon" style={{ background: 'rgba(56, 189, 248, 0.12)' }}>
-            <CheckCircle size={18} color="#38bdf8" />
-          </div>
-          <div className="stat-value">
-            {loading ? <span className="spinner" /> : metrics?.open_tasks ?? 0}
-          </div>
-          <div className="stat-label">Open Tasks in Backlog/Sprints</div>
-        </div>
-
-        <div className="stat-card">
-          <div className="stat-icon" style={{ background: 'rgba(245, 158, 11, 0.12)' }}>
-            <Users size={18} color="#f59e0b" />
-          </div>
-          <div className="stat-value">
-            {loading ? <span className="spinner" /> : metrics?.total_employees ?? 0}
-          </div>
-          <div className="stat-label">Team Members & Staff</div>
-        </div>
-
-        <div className="stat-card">
-          <div className="stat-icon" style={{ background: 'rgba(239, 68, 68, 0.12)' }}>
-            <LifeBuoy size={18} color="#ef4444" />
-          </div>
-          <div className="stat-value">
-            {loading ? <span className="spinner" /> : metrics?.open_tickets_count ?? 0}
-          </div>
-          <div className="stat-label">Open Support Tickets</div>
-        </div>
+        {stats.map((s) => (
+          <Link key={s.label} to={s.to} className="stat-card card-interactive">
+            <div className="stat-icon" style={{ background: `${s.color}1f`, color: s.color }}>
+              <s.icon size={17} />
+            </div>
+            <div className="stat-value">
+              {loading ? <span className="skeleton" style={{ width: 70, height: 28 }} /> : s.value}
+            </div>
+            <div className="stat-label">{s.label}</div>
+            <div className="text-muted" style={{ fontSize: 11.5 }}>
+              {loading ? <span className="skeleton" style={{ width: 90, height: 12 }} /> : s.sub}
+            </div>
+          </Link>
+        ))}
       </div>
 
-      {/* AI Assistant Banner */}
-      <div
-        className="card"
-        style={{
-          background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.12) 0%, rgba(139, 92, 246, 0.08) 100%)',
-          border: '1px solid rgba(99, 102, 241, 0.3)',
-          marginBottom: 28,
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          padding: '20px 24px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <div
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 12,
-              background: 'var(--gradient-brand)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: '0 4px 14px rgba(99,102,241,0.35)',
-            }}
-          >
-            <Sparkles size={22} color="#fff" />
-          </div>
-          <div>
-            <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 2 }}>Nexora AI Copilot Ready</h3>
-            <p style={{ fontSize: 13, color: 'var(--color-text-muted)', margin: 0 }}>
-              Use AI to summarize documents, generate email campaigns, and analyze pipeline conversions.
-            </p>
-          </div>
-        </div>
-        <Link to="/crm" className="btn btn-secondary btn-sm">
-          Explore AI Insights <ArrowRight size={14} />
+      {/* Modules */}
+      <div className="section-title">
+        <span>Workspace modules</span>
+        <Link to="/team" className="btn btn-ghost btn-sm">
+          <Plus size={13} /> Invite team
         </Link>
       </div>
-
-      {/* Core Modules Grid */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-        <h2 style={{ fontSize: 16, fontWeight: 700, letterSpacing: '-0.2px' }}>Operational Modules</h2>
-      </div>
-
-      <div className="grid-2" style={{ gap: 16 }}>
+      <div className="module-grid">
         {modules.map((m) => (
-          <Link
-            key={m.name}
-            to={m.path}
-            className="card"
-            style={{
-              display: 'flex',
-              gap: 16,
-              alignItems: 'flex-start',
-              transition: 'all 150ms ease',
-            }}
-            onMouseEnter={(e) => {
-              (e.currentTarget as HTMLElement).style.borderColor = m.color + '60';
-              (e.currentTarget as HTMLElement).style.transform = 'translateY(-2px)';
-              (e.currentTarget as HTMLElement).style.boxShadow = `0 8px 24px ${m.color}20`;
-            }}
-            onMouseLeave={(e) => {
-              (e.currentTarget as HTMLElement).style.borderColor = '';
-              (e.currentTarget as HTMLElement).style.transform = '';
-              (e.currentTarget as HTMLElement).style.boxShadow = '';
-            }}
-          >
-            <div
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: 12,
-                flexShrink: 0,
-                background: m.color + '18',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <m.icon size={22} color={m.color} />
+          <Link key={m.name} to={m.path} className="card module-card card-interactive">
+            <div className="module-card-icon" style={{ background: `${m.color}1c`, color: m.color }}>
+              <m.icon size={19} />
             </div>
-            <div style={{ flex: 1 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                <span style={{ fontWeight: 700, fontSize: 15 }}>{m.name}</span>
-                <ArrowRight size={14} color="var(--color-text-muted)" />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="module-card-title">
+                {m.name}
+                <ArrowRight size={14} />
               </div>
-              <div style={{ fontSize: 13, color: 'var(--color-text-muted)', lineHeight: 1.5 }}>{m.desc}</div>
+              <div className="module-card-desc">{m.desc}</div>
             </div>
           </Link>
         ))}

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
-import { Plus, Folder, FileText, Search, History, Eye, Edit3 } from 'lucide-react';
-import api from '../../services/api';
+import { Plus, Folder, FileText, Search, History, Edit3 } from 'lucide-react';
+import api, { getErrorMessage } from '../../services/api';
+import { toast } from '../../components/Toast';
 
 interface DocumentFolder {
   id: string;
@@ -107,7 +108,7 @@ export default function DocumentsPage() {
       setNewFolderName('');
       setNewFolderDesc('');
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Error creating folder');
+      toast.error(getErrorMessage(err, 'Error creating folder'));
     }
   }
 
@@ -125,7 +126,7 @@ export default function DocumentsPage() {
       setNewDocContent('');
       viewDocument(data.id);
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Error creating document');
+      toast.error(getErrorMessage(err, 'Error creating document'));
     }
   }
 
@@ -143,7 +144,7 @@ export default function DocumentsPage() {
       setDocuments(documents.map((d) => (d.id === activeDoc.id ? data : d)));
       setIsEditing(false);
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Error updating document');
+      toast.error(getErrorMessage(err, 'Error updating document'));
     }
   }
 

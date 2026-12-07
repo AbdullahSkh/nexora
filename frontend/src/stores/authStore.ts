@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import api from '../services/api';
+import api, { getErrorMessage } from '../services/api';
 
 interface User {
   id: string;
@@ -24,6 +24,7 @@ interface AuthState {
     last_name: string;
   }) => Promise<void>;
   logout: () => void;
+  clearError: () => void;
   fetchMe: () => Promise<void>;
 }
 
@@ -44,8 +45,8 @@ export const useAuthStore = create<AuthState>((set) => ({
       set({ token: data.access_token });
       const me = await api.get('/auth/me');
       set({ user: me.data, loading: false });
-    } catch (e: any) {
-      set({ loading: false, error: e.response?.data?.detail || 'Login failed' });
+    } catch (e) {
+      set({ loading: false, error: getErrorMessage(e, 'Login failed') });
       throw e;
     }
   },
@@ -58,11 +59,13 @@ export const useAuthStore = create<AuthState>((set) => ({
       set({ token: res.data.access_token });
       const me = await api.get('/auth/me');
       set({ user: me.data, loading: false });
-    } catch (e: any) {
-      set({ loading: false, error: e.response?.data?.detail || 'Registration failed' });
+    } catch (e) {
+      set({ loading: false, error: getErrorMessage(e, 'Registration failed') });
       throw e;
     }
   },
+
+  clearError: () => set({ error: null }),
 
   logout: () => {
     localStorage.removeItem('nexora_token');

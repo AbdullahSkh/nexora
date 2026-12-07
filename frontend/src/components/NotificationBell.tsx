@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Bell, CheckCheck } from 'lucide-react';
 import api from '../services/api';
 
@@ -15,6 +15,22 @@ export default function NotificationBell() {
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [isOpen, setIsOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  // Close the dropdown on outside click or Escape
+  useEffect(() => {
+    if (!isOpen) return;
+    const onClick = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setIsOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setIsOpen(false);
+    document.addEventListener('mousedown', onClick);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onClick);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     loadUnreadCount();
@@ -65,17 +81,14 @@ export default function NotificationBell() {
   }
 
   return (
-    <div style={{ position: 'relative' }}>
+    <div style={{ position: 'relative' }} ref={rootRef}>
       <button
-        className="btn btn-ghost btn-sm"
+        className="icon-btn"
         onClick={toggleOpen}
         title="Notifications"
-        style={{
-          position: 'relative',
-          padding: '6px 8px',
-          borderRadius: 8,
-          color: unreadCount > 0 ? 'var(--color-primary)' : 'var(--color-text-muted)',
-        }}
+        aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ''}`}
+        aria-expanded={isOpen}
+        style={{ position: 'relative', color: unreadCount > 0 ? 'var(--color-primary-hover)' : undefined }}
       >
         <Bell size={18} />
         {unreadCount > 0 && (
@@ -107,9 +120,10 @@ export default function NotificationBell() {
         <div
           style={{
             position: 'absolute',
-            top: 40,
+            top: 42,
             right: 0,
-            width: 320,
+            width: 340,
+            maxWidth: 'calc(100vw - 32px)',
             background: 'var(--color-surface)',
             border: '1px solid var(--color-border)',
             borderRadius: 'var(--radius)',

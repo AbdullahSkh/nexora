@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { UserPlus, Shield, User as UserIcon } from 'lucide-react';
-import api from '../../services/api';
+import api, { getErrorMessage } from '../../services/api';
+import { toast } from '../../components/Toast';
 import { useAuthStore } from '../../stores/authStore';
 
 interface TeamMember {
@@ -50,7 +51,7 @@ export default function TeamPage() {
       setForm({ email: '', password: '', first_name: '', last_name: '', is_superuser: false });
       loadMembers();
     } catch (err: any) {
-      alert(err.response?.data?.message || err.response?.data?.detail || 'Error adding team member (Admin only)');
+      toast.error(getErrorMessage(err, 'Error adding team member (Admin only)'));
     }
   }
 

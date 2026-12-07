@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Plus, Calendar, Clock, Video, CheckCircle2, Circle, MessageSquare, Users } from 'lucide-react';
-import api from '../../services/api';
+import api, { getErrorMessage } from '../../services/api';
+import { toast } from '../../components/Toast';
 
 interface Attendee {
   id: string;
@@ -97,7 +98,7 @@ export default function MeetingsPage() {
       setMeetings([...meetings, data]);
       loadDetail(data.id);
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Error scheduling meeting');
+      toast.error(getErrorMessage(err, 'Error scheduling meeting'));
     }
   }
 

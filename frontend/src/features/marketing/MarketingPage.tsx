@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Plus, Megaphone, UserPlus } from 'lucide-react';
-import api from '../../services/api';
+import api, { getErrorMessage } from '../../services/api';
+import { toast } from '../../components/Toast';
 
 interface Campaign {
   id: string;
@@ -77,7 +78,7 @@ export default function MarketingPage() {
       setCampForm({ name: '', type: 'email', status: 'active', budget: 2500, spend: 0 });
       loadData();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Error creating campaign');
+      toast.error(getErrorMessage(err, 'Error creating campaign'));
     }
   }
 
@@ -89,7 +90,7 @@ export default function MarketingPage() {
       setLeadForm({ email: '', first_name: '', last_name: '', company: '', status: 'new', score: 50 });
       loadData();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Error creating lead');
+      toast.error(getErrorMessage(err, 'Error creating lead'));
     }
   }
 

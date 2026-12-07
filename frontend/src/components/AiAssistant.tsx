@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Sparkles, X, Send, Bot, User as UserIcon } from 'lucide-react';
 import api from '../services/api';
 
@@ -17,6 +17,24 @@ export default function AiAssistant() {
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const bodyRef = useRef<HTMLDivElement>(null);
+
+  // Allow other parts of the app (e.g. the dashboard) to open the copilot
+  useEffect(() => {
+    const open = () => setIsOpen(true);
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setIsOpen(false);
+    window.addEventListener('nexora:open-assistant', open);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('nexora:open-assistant', open);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, []);
+
+  // Keep the latest message in view
+  useEffect(() => {
+    bodyRef.current?.scrollTo({ top: bodyRef.current.scrollHeight, behavior: 'smooth' });
+  }, [messages, loading, isOpen]);
 
   async function handleSend(e: React.FormEvent) {
     e.preventDefault();
@@ -48,7 +66,8 @@ export default function AiAssistant() {
     <>
       {/* Floating Action Button */}
       <button
-        onClick={() => setIsOpen(true)}
+        onClick={() => setIsOpen((o) => !o)}
+        aria-label={isOpen ? 'Close AI Copilot' : 'Open AI Copilot'}
         style={{
           position: 'fixed',
           bottom: 24,
@@ -71,7 +90,7 @@ export default function AiAssistant() {
         onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.transform = 'scale(1)')}
         title="Open Nexora AI Copilot"
       >
-        <Sparkles size={24} />
+        {isOpen ? <X size={22} /> : <Sparkles size={22} />}
       </button>
 
       {/* Slide-over Dialog */}
@@ -82,11 +101,15 @@ export default function AiAssistant() {
             bottom: 86,
             right: 24,
             width: 380,
-            height: 500,
+            maxWidth: 'calc(100vw - 32px)',
+            height: 520,
+            maxHeight: 'calc(100vh - 120px)',
             background: 'var(--color-surface)',
             border: '1px solid var(--color-border)',
             borderRadius: 'var(--radius-lg)',
-            boxShadow: '0 20px 48px rgba(0, 0, 0, 0.5)',
+            boxShadow: 'var(--shadow-lg)',
+            animation: 'modalIn 240ms var(--ease-out)',
+            transformOrigin: 'bottom right',
             display: 'flex',
             flexDirection: 'column',
             zIndex: 1000,
@@ -120,13 +143,14 @@ export default function AiAssistant() {
               </div>
               <span style={{ fontSize: 14, fontWeight: 700 }}>Nexora AI Copilot</span>
             </div>
-            <button className="btn btn-ghost btn-sm" onClick={() => setIsOpen(false)} style={{ padding: '2px 6px' }}>
+            <button className="icon-btn" onClick={() => setIsOpen(false)} aria-label="Close">
               <X size={16} />
             </button>
           </div>
 
           {/* Messages Body */}
           <div
+            ref={bodyRef}
             style={{
               flex: 1,
               padding: '16px',
@@ -218,6 +242,7 @@ export default function AiAssistant() {
               className="form-input"
               style={{ fontSize: 13, height: 38 }}
               placeholder="Ask anything..."
+              autoFocus
               value={input}
               onChange={(e) => setInput(e.target.value)}
             />

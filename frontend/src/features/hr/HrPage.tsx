@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Plus, Users, Calendar, Check, X } from 'lucide-react';
-import api from '../../services/api';
+import api, { getErrorMessage } from '../../services/api';
+import { toast } from '../../components/Toast';
 import { useAuthStore } from '../../stores/authStore';
 
 interface Employee {
@@ -79,7 +80,7 @@ export default function HrPage() {
       setEmployeeForm({ first_name: '', last_name: '', email: '', hire_date: new Date().toISOString().split('T')[0] });
       loadData();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Error creating employee');
+      toast.error(getErrorMessage(err, 'Error creating employee'));
     }
   }
 
@@ -90,7 +91,7 @@ export default function HrPage() {
       setShowLeaveModal(false);
       loadData();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Error submitting leave request');
+      toast.error(getErrorMessage(err, 'Error submitting leave request'));
     }
   }
 
@@ -102,7 +103,7 @@ export default function HrPage() {
       });
       loadData();
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Action failed (Admin only)');
+      toast.error(getErrorMessage(err, 'Action failed (Admin only)'));
     }
   }
 

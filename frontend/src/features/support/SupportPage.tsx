@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Plus, LifeBuoy, Send, User, ShieldAlert } from 'lucide-react';
-import api from '../../services/api';
+import api, { getErrorMessage } from '../../services/api';
+import { toast } from '../../components/Toast';
 
 interface Comment {
   id: string;
@@ -98,7 +99,7 @@ export default function SupportPage() {
       loadDetail(data.id);
       setForm({ customer_email: '', customer_name: '', subject: '', description: '', priority: 'medium' });
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Error creating ticket');
+      toast.error(getErrorMessage(err, 'Error creating ticket'));
     }
   }
 

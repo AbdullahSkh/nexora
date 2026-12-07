@@ -8,6 +8,7 @@ interface User {
   last_name: string;
   is_superuser: boolean;
   organization_id: string;
+  created_at?: string;
 }
 
 interface AuthState {
@@ -25,6 +26,7 @@ interface AuthState {
   }) => Promise<void>;
   logout: () => void;
   clearError: () => void;
+  setUser: (user: User) => void;
   fetchMe: () => Promise<void>;
 }
 
@@ -66,6 +68,8 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 
   clearError: () => set({ error: null }),
+
+  setUser: (user) => set({ user }),
 
   logout: () => {
     localStorage.removeItem('nexora_token');

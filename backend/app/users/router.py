@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
-from app.users.schemas import UserResponse, TeamMemberCreate, UserUpdate
+from app.users.schemas import PasswordChange, ProfileUpdate, UserResponse, TeamMemberCreate, UserUpdate
 from app.users.models import User
 from app.users.service import UserService
 
@@ -17,6 +17,27 @@ router = APIRouter()
 async def read_users_me(current_user: User = Depends(get_current_user)):
     """Get the currently authenticated user's profile."""
     return current_user
+
+
+# Declared before /{user_id} so "me" isn't parsed as a UUID.
+@router.patch("/me", response_model=UserResponse)
+async def update_my_profile(
+    req: ProfileUpdate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Update your own name."""
+    return await UserService(db).update_own_profile(req, current_user)
+
+
+@router.post("/me/password", status_code=status.HTTP_204_NO_CONTENT)
+async def change_my_password(
+    req: PasswordChange,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Change your own password (requires the current password)."""
+    await UserService(db).change_own_password(req, current_user)
 
 
 @router.get("/", response_model=List[UserResponse])

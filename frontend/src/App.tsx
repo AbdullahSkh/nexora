@@ -13,6 +13,7 @@ import SupportPage from './features/support/SupportPage';
 import MarketingPage from './features/marketing/MarketingPage';
 import HrPage from './features/hr/HrPage';
 import TeamPage from './features/team/TeamPage';
+import ProfilePage from './features/profile/ProfilePage';
 import { Toaster } from './components/Toast';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -41,6 +42,7 @@ export default function App() {
         <Route path="/marketing" element={<ProtectedRoute><MarketingPage /></ProtectedRoute>} />
         <Route path="/hr" element={<ProtectedRoute><HrPage /></ProtectedRoute>} />
         <Route path="/team" element={<ProtectedRoute><TeamPage /></ProtectedRoute>} />
+        <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
 
         {/* Fallback */}
         <Route path="*" element={<Navigate to="/" replace />} />

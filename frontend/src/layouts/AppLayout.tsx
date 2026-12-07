@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useLocation, NavLink } from 'react-router-dom';
+import { useNavigate, useLocation, NavLink, Link } from 'react-router-dom';
 import {
   LayoutDashboard,
   Users,
@@ -15,6 +15,7 @@ import {
   Menu,
   X,
   ChevronRight,
+  UserCircle,
 } from 'lucide-react';
 import { useAuthStore } from '../stores/authStore';
 import NotificationBell from '../components/NotificationBell';
@@ -54,7 +55,11 @@ const navGroups: { label: string; items: NavItem[] }[] = [
   },
 ];
 
-const allItems = navGroups.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label })));
+const allItems = [
+  ...navGroups.flatMap((g) => g.items.map((i) => ({ ...i, group: g.label }))),
+  // Not in the sidebar nav, but needed for the breadcrumb
+  { label: 'My profile', icon: UserCircle, to: '/profile', group: 'Account' },
+];
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, logout, fetchMe } = useAuthStore();
@@ -123,14 +128,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           ))}
         </nav>
 
-        <div className="sidebar-user">
-          <div className="avatar">{initials}</div>
-          <div className="sidebar-user-info">
-            <div className="sidebar-user-name" title={fullName}>
-              {fullName}
+        <div className={`sidebar-user${location.pathname === '/profile' ? ' active' : ''}`}>
+          <Link to="/profile" className="sidebar-user-link" title="View your profile">
+            <div className="avatar">{initials}</div>
+            <div className="sidebar-user-info">
+              <div className="sidebar-user-name">{fullName}</div>
+              <div className="sidebar-user-role">{user?.is_superuser ? 'Admin' : 'Member'} · View profile</div>
             </div>
-            <div className="sidebar-user-role">{user?.is_superuser ? 'Admin' : 'Member'}</div>
-          </div>
+          </Link>
           <button className="icon-btn" onClick={handleLogout} title="Sign out" aria-label="Sign out">
             <LogOut size={15} />
           </button>
@@ -150,6 +155,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <div className="topbar-actions">
             {orgName && <span className="topbar-org">{orgName}</span>}
             <NotificationBell />
+            <Link to="/profile" className="topbar-avatar" title="My profile" aria-label="My profile">
+              <div className="avatar" style={{ width: 28, height: 28, fontSize: 11 }}>{initials}</div>
+            </Link>
           </div>
         </header>
 

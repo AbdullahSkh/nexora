@@ -15,6 +15,13 @@ class ChatRequest(BaseModel):
     context_module: Optional[str] = None  # e.g. "crm", "projects", "finance", "general"
 
 
+class AIStatusResponse(BaseModel):
+    available: bool
+    provider: str  # "gemini" | "ollama" | "offline"
+    model: Optional[str] = None
+    setup_hint: Optional[str] = None
+
+
 class ChatResponse(BaseModel):
     reply: str
     model_used: str

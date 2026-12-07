@@ -74,6 +74,11 @@ class DocumentRepository:
             version_number=1,
             title=doc.title,
             content=doc.content,
+            file_key=doc.file_key,
+            file_name=doc.file_name,
+            file_size=doc.file_size,
+            mime_type=doc.mime_type,
+            s3_bucket=doc.s3_bucket,
             change_summary="Initial document creation",
             created_by_id=user_id,
         )
@@ -116,6 +121,7 @@ class DocumentRepository:
     async def update(self, doc: Document, data: DocumentUpdate, user_id: uuid.UUID) -> Document:
         title_changed = data.title is not None and data.title != doc.title
         content_changed = data.content is not None and data.content != doc.content
+        file_changed = data.file_key is not None and data.file_key != doc.file_key
 
         update_dict = data.model_dump(exclude_unset=True)
         change_summary = update_dict.pop("change_summary", None)
@@ -125,8 +131,8 @@ class DocumentRepository:
         doc.updated_by_id = user_id
         self.session.add(doc)
 
-        # If title or content changed, record a new version
-        if title_changed or content_changed:
+        # If title, content, or attached file changed, record a new version
+        if title_changed or content_changed or file_changed:
             await self.session.flush()
             # Find current max version number
             version_result = await self.session.execute(
@@ -142,6 +148,11 @@ class DocumentRepository:
                 version_number=latest_version_num + 1,
                 title=doc.title,
                 content=doc.content,
+                file_key=doc.file_key,
+                file_name=doc.file_name,
+                file_size=doc.file_size,
+                mime_type=doc.mime_type,
+                s3_bucket=doc.s3_bucket,
                 change_summary=change_summary or f"Updated to version {latest_version_num + 1}",
                 created_by_id=user_id,
             )

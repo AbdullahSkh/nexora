@@ -50,6 +50,11 @@ class DocumentVersionResponse(BaseModel):
     version_number: int
     title: str
     content: Optional[str] = None
+    file_key: Optional[str] = None
+    file_name: Optional[str] = None
+    file_size: Optional[int] = None
+    mime_type: Optional[str] = None
+    s3_bucket: Optional[str] = None
     change_summary: Optional[str] = None
     created_by_id: Optional[uuid.UUID] = None
     created_at: datetime
@@ -65,6 +70,11 @@ class DocumentBase(BaseModel):
     title: str
     content: Optional[str] = None
     folder_id: Optional[uuid.UUID] = None
+    file_key: Optional[str] = None
+    file_name: Optional[str] = None
+    file_size: Optional[int] = None
+    mime_type: Optional[str] = None
+    s3_bucket: Optional[str] = None
 
 
 class DocumentCreate(DocumentBase):
@@ -76,7 +86,19 @@ class DocumentUpdate(BaseModel):
     content: Optional[str] = None
     folder_id: Optional[uuid.UUID] = None
     is_archived: Optional[bool] = None
+    file_key: Optional[str] = None
+    file_name: Optional[str] = None
+    file_size: Optional[int] = None
+    mime_type: Optional[str] = None
+    s3_bucket: Optional[str] = None
     change_summary: Optional[str] = None  # Notes what changed in this version
+
+
+class PresignedUrlResponse(BaseModel):
+    url: str
+    expires_in: int
+    file_name: str
+
 
 
 class DocumentResponse(DocumentBase):
